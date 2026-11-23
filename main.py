@@ -1,211 +1,587 @@
+from time import sleep
 
+from rich.console import Console
+from rich.align import Align
+import copy
+import os
+from random import random
 from pymongo import MongoClient
-#initialiser la bdd
+from random import choice
+from rich.layout import Layout
+LAYOUT = Layout()
+console = Console()
 
-#   Importer la db et s'y connecter ---
-client = MongoClient(host='localhost', port=27017)
-db = client.jeu
-#   -----
-
-#   Menu------
-def display_game_menu():
-    print_header()
-    print("1.Démarrer une nouvelle partie \n 2. Voir le classement \n 3. Quitter")
-def print_header():
-    print('_'*50)
-    print("Bienvenue sur le jeu !")
-    print('_'*50)
-#   --------
+TAILLE_MAX_EQUIPE = 3
+MENU = ["Jouer", "Leaderboard", "Quitter"]
+LAYOUT.split_row(
+    Layout(name="left", ratio=2),
+    Layout(name="center", ratio=3),  # Le centre sera 3 fois plus grand
+    Layout(name="right", ratio=2)   # La droite sera 2 fois plus grande
+)
 
 
-#   Choice handling------
-def is_valid(choice, min, max):
-    if not choice.isdigit():
-        return False
-    choice = int(choice)
-    if choice>max and choice<min:
-        return False
+def create_panel(title="", text="", color="yellow"):
+	from rich.panel import Panel
 
-def print_error():
-    print('Veuillez entrer un choix valide.')
+	text_color = {"red": {"start": "[red]", "end": "[/red]"},
+               "green": {"start": "[green]", "end": "[/green]"},
+               "blue": {"start": "[blue]", "end": "[/blue]"},
+               "yellow": {"start": "[yellow]", "end": "[/yellow]"}
+               }
 
-def get_valid_choice(min,max):
-    while True:
-        choice= input('Entrez votre choix')
-        if is_valid(choice,min,max):
-            return choice
-        else:
-            print_error()
-#   ----------
+	return Panel(Align.center(text_color[color]["start"] + text + text_color[color]["end"], vertical="middle"), title=title, border_style=color)
 
+	# CHOIX DU MENU
+	# 	liste d'options = MENU
+	# 	message = "Veuillez choisir une option :"
+	# 	recuperer le choix utilisateur valide depuis une liste d'options
+	# 	retourner le choix
+	# Lancer processus
+	# 	1 - Jeu
+	# 	2 - Leaderboard
+	# 	3 - Quitter
 
-#   Running options----
-def run_valid_choice(choice):
-    if choice==1:
-        run_new_game()
-    elif choice==2:
-        run_ranking()
-    elif choice==3:
-        run_quit()
-#   --------
+	# 1 - Jeu
+	# ouvrir une connexion a la db
+	# demander un pseudo utilisateur
+	# recuperer la liste des heros selectionnables
+	# creer une equipe
+	# lancer le combat a mort
+	# enregistrer le resultat du combat
 
+	# Recuperer le choix utilisateur valide depuis une liste d'options (options, message)
+	# 	tant que infini
+	# 		Afficher les options disponibles
+	# 		demander un input (message)
+	# 		verifier la validite du choix (choix, 1, len(options))
+	# 		si choix valide
+	# 			retourner le choix
+	#
 
-#   Récupérer toutes les données nécessaires de la db
+	# Valider un choix utilisateur (choix, minimum, maximum)
+	# 	si pas choix.isdigit()
+	# 		retourner False
+	# 	converti le choix en entier
+	# 	si choix < minimum ou choix > maximum
+	# 		retourner False
+	# 	retourner True
 
-def get_heroes_from_db():
-    heroes=list(db.perso.find())
-    return heroes
+	# lancer le combat a mort
+	# 	vague = 1
+	# 	tant que equipe est en vie
+	# 		selectionner un monstre pour la vague
+	# 		victoire = lancer la vague
+	# 		si victoire
+	# 			afficher un message de victoire pour la vague
+	# 			vague = vague + 1
 
-def get_monsters_from_db():
-    monsters=list(db.monstre.find())
-    return monsters
+	# lancer la vague
+	# 	tant que monstre est en vie et equipe est en vie
+	# 		evenements = tour de vague
+	# 		afficher les evenements du tour
+	# 	retourne equipe est en vie
 
-#   Chocix 1----
-
-#       Get valid username-----
-
-def is_username_valid(username, min, max):
-    if username>max and username<min:
-        return False
-
-def get_valid_username():
-    while True:
-        username=input("Veuillez entrer un nom d'utilisateur de minimum 3 caractères")
-        if is_username_valid(username,4,15):
-            return username
-        else:
-            print_error()
-#        -------
-
-#       Create the team------
-
-def print_infos(list):
-    for i,p in enumerate(list):
-        print(f"{i+1}. {p['name']} \033[1m ATK : \033[0m {p['ATK']} \033[1m DEF: \033[0m {p['DEF']} \033[1m PV : \033[0m {p['PV']}")
-    
-max_team_length=3
-
-def create_team(): 
-    user_team=[]
-    available_heroes=get_heroes_from_db()
-    while len(user_team)<max_team_length:
-        print_infos(available_heroes)
-        choice=get_valid_choice(1, len(available_heroes))
-        user_team.append(available_heroes[choice-1])
-        available_heroes.pop(choice-1)
-    print_infos(user_team)
-    return user_team
-#       ----------
-#       Run a round -----
-
-def run_round(username,user_team):
-    score =0
-    while is_team_alive(user_team):
-        run_wave()
-        if is_team_alive(user_team):
-            score+=1
-    defeat(username,score)
+	# afficher les evenements du tour
+	# 	pour chaque evenement dans la liste des evenements
+	# 		afficher l'evenement
+	# 	afficher un separateur pour distinguer les tours
 
 
-def defeat(username, score):
-    insert_ranked_player(username, score)
-    display_score(score)
-    classement()
-    
+def choix_menu():
+	# Recuperer le choix utilisateur valide depuis la liste MENU
+	message = "Veuillez choisir une option :"
+	return get_user_choice_from_options(MENU, message)
 
 
-#vague(user_team):
-    #monsters=get_monsters()
-    #alive_monsters=get_alive_entities(monsters)
-    #random_monster=pick_random_choice(monsters)
-    #tant que is_character_alive(random_monster) et is_team_alive(active_team) :
-        #combat_phase(user_team, monstres)
+def lancer_processus(choix):
+	if choix == 1:
+		lancer_jeu()
+		pass
+	elif choix == 2:
+		# Afficher le leaderboard
+		pass
+	elif choix == 3:
+		# Quitter le programme
+		pass
 
 
-#combat_phase(active_team, monstres):
-    #team_on_monster(active_team, random_monster)
-    #si is_alive(random_monster) 
-        #monster_on_team(active_team, random_monster)
-
-#is_character_alive(): 
-    #si les pvs du character concerné (monstre/héro) sont supéreurs à 0 il est vivant
-
-#is_team_alive(team):
-    #is_character_alive() pr chaque membre
-    #si les pvs d'au moins un héro de l'équipe sont positifs l'équipe est vivante
-
-#pick_random_choice(list):
-    #on choisit un perso alétoire depuis une liste donnée
-    #on le retourne
-
-#team_on_monster(alive_team, random_monster):
-    #pour chaque perso de l'equipe 
-        #degats=dégâts(perso, random_monster)
-        #update_victim_hp(degats,random_monster,alive_monsters)
-        #print_attaque(perso, random_monster) 
-
-#monster_on_team(user_team, random_monster):
-    #si is_alive(random_monster)
-        #alive_team = get_alive_entities(active_team)
-        #target_hero=pick_random_choice(alive_team)
-        #degats=degats(monster, target_hero)
-        #update_victim_hp(degats,target_hero,alive_team)
-        #print_attaque(random_monster, target_hero)
-        #retourner le target_hero
-
-#get_alive_entities(list):
-    #alive_entities= liste vide
-    #pour chaque entité de list 
-        #si l'entité is_alive():
-            #ajouter l'entité à alive_entities
-    #retourner alive_entities
-
-#degats(character1, character2, active team, monster):
-    #attk=attk_data(chara1, list1)
-    #def_n_hp=def_n_hp_data(chara2, list2)
-    #degats=def_n_hp-attk
-
-#attk_data(chara1, list1):
-    #attk= l'attaque du chara1 dans la list1
-    #on retourne attk 
-
-#def_n_hp_data(chara2, list2):
-    #def= la defense du chara2 dans la list2
-    #hp= les hp du chara2 dans la list2
-    #def_n_hp=hp+def
-    #on retourne def_n_hp 
-
-#update_victim_hp(degats, chara2, list2)
-    #on met à jour les hp du chara 2 dans la list2 
-
-def run_new_game():
-    username=get_valid_username()
-    user_team=create_team()
-    run_round(username,user_team)
-
-#choix 2 affichage du classement:
-    #on récupère le classement get_ranking() dans une var classement 
-    #on print la variable classement
-
-#get_players_db():
-    #récupérer joueurs présents dans la collection joueurs depuis la db ds une variable players 
-    #retourner la variable players
-
-#make_ranking():
-    #recuperer get_players_db() dans une variable users_ranked
-    #on trie la liste du plus petit au plus haut score 
-    #on return la liste
-
-#insert_ranked_player: 
-        #envoyer le joueur avec son score à la bdd  
-
-
-
-#choix 3 quitter:
-    #on quitte le jeu
-    # 
 def main():
-    while True:
-        display_game_menu()
-        choice=get_valid_choice(1,3)
-        run_valid_choice(choice)
+	choix = choix_menu()
+	lancer_processus(choix)
+
+
+def afficher_game_over(equipe, score):
+	print("Game Over !")
+	print(f"Votre équipe a survécu à {score} vagues.")
+	print("Statut final de l'équipe :")
+	for hero in equipe:
+		print(f"{hero['name']} - HP: {hero['hp']}")
+
+
+def lancer_jeu():
+	db = connect_db()
+	pseudo = get_username(db)
+	heros_disponibles = recuperer_all_heroes(db)
+	monstres = recuperer_all_monsters(db)
+	equipe = create_team(heros_disponibles)
+	score = combat_a_mort(equipe, monstres)
+	afficher_game_over(equipe, score)
+	enregistrer_resultat_combat(db, pseudo, score)
+
+
+def enregistrer_resultat_combat(db, pseudo, score):
+	db["scores"].insert_one({
+		"player_name": pseudo,
+		"waves": score
+	})
+
+
+def recuperer_all_heroes(db):
+	return list(db["characters"].find())
+
+
+def recuperer_all_monsters(db):
+	return list(db["monsters"].find())
+
+
+def connect_db():
+	client = MongoClient(os.getenv("MONGO_URL"))
+	return client["game_db"]
+
+
+def est_entite_en_vie(entite):
+	return entite["hp"] > 0
+
+
+def est_equipe_en_vie(equipe):
+	for hero in equipe:
+		if est_entite_en_vie(hero):
+			return True
+	return False
+
+
+def selectionner_monstre(monstres):
+	monstre_choice = choice(monstres)
+	return copy.deepcopy(monstre_choice)
+
+
+def combat_a_mort(equipe, monstres):
+	vague = 1
+	while est_equipe_en_vie(equipe):
+		monstre = selectionner_monstre(monstres)
+		victoire = lancer_vague(equipe, monstre)
+		if victoire:
+			print(f"Victoire pour la vague {vague} !")
+			vague += 1
+	return vague
+
+
+def lancer_vague(equipe, monstre):
+	while est_entite_en_vie(monstre) and est_equipe_en_vie(equipe):
+		evenements = tour_de_vague(equipe, monstre)
+		afficher_evenements(evenements, equipe, monstre)
+		sleep(1)
+	return est_equipe_en_vie(equipe)
+
+
+def update_layout(equipePanel, monstrePanel, info_panel):
+	global LAYOUT
+	LAYOUT["left"].update(equipePanel)
+	LAYOUT["right"].update(monstrePanel)
+	LAYOUT["center"].update(info_panel)
+
+
+def afficher_evenements(evenements, equipe, monstre):
+	console.clear()
+	print("\n\n")
+
+	equipePanel = create_panel("Equipe", "\n".join(
+		[f"{hero['name']} - HP: {hero['hp']}" for hero in equipe]), "green")
+	monstrePanel = create_panel(
+		"Monstre", f"{monstre['name']} - HP: {monstre['hp']}", "red")
+	info_panel = create_panel("Evenements", "\n".join(evenements), "yellow")
+
+	update_layout(equipePanel, monstrePanel, info_panel)
+
+	console.print(LAYOUT, height=10)
+
+
+def afficher_stats(equipe, monstre):
+	print("-" * 10 + " Stats " + "-" * 10)
+	print("Stats de l'equipe :")
+	for hero in equipe:
+		if not est_entite_en_vie(hero):
+			print(f"{hero['name']} est KO")
+			continue
+		print(f"{hero['name']} - HP: {hero['hp']}")
+	print("Stats du monstre :")
+	print(f"{monstre['name']} - HP: {monstre['hp']}")
+	print("-" * 30)
+
+# affiche les stats de l'equipe et du monstre
+# 	afficher "Stats de l'equipe :"
+# 	pour chaque hero dans l'equipe
+# 		afficher le nom du hero et ses points de vie
+# 	afficher "Stats du monstre :"
+# 	afficher le nom du monstre et ses points de vie
+
+
+def tour_de_vague(equipe, monstre):
+	evenements = []
+	evenements += tour_utilisateur(equipe, monstre)
+	if est_entite_en_vie(monstre):
+		evenements += tour_monstre(equipe, monstre)
+	return evenements
+# tour de vague
+# 	Initialiser une liste vide pour les evenements du tour
+# 	evenements += Tour Utilisateur
+# 	si monstre est en vie
+# 		evenements += Tour Monstre
+# 	retourner la liste des evenements du tour
+
+
+def tour_monstre(equipe, monstre):
+	evenements = []
+	cible = recuperer_cible(equipe)
+	degat = attaquer(monstre, cible)
+	evenements.append(
+		f"{monstre['name']} inflige {degat} degats a {cible['name']}")
+	return evenements
+# Tour Monstre
+# 	recuperer une cible
+# 	degat = attaquer la cible
+# 	retourner un evenement indiquant que le monstre a inflige des degats a la cible
+
+
+def attaquer(attacker, cible):
+	degat = calculer_degats(attacker, cible)
+	if degat > cible["hp"]:
+		degat = cible["hp"]
+	cible["hp"] -= degat
+	return degat
+# attaquer la cible
+# 	calculer les degats infliges a la cible
+# 	si degat > hp cible
+# 		degat = hp cible
+# 	reduire les points de vie de la cible en fonction des degats
+# 	retourner les degats infliges
+
+
+def calculer_degats(attacker, cible):
+	degat = attacker["attack"] - cible["defense"]
+	if degat < 1:
+		degat = 1
+	return degat
+# calculer les degats infliges a la cible
+# 	degat = attaque - defense cible
+# 	si degat < 1
+# 		degat = 1
+# 	retourner degat
+
+# recuperer une cible
+# 	cible_potentielle = recuperer heros en vie de l'equipe
+# 	retourner random.choice(cible_potentielle)
+
+
+def recuperer_cible(equipe):
+	cible_potentielle = recuperer_heros_en_vie(equipe)
+	return choice(cible_potentielle)
+
+
+def recuperer_heros_en_vie(equipe):
+	heros_en_vie = []
+	for hero in equipe:
+		if est_entite_en_vie(hero):
+			heros_en_vie.append(hero)
+	return heros_en_vie
+
+
+def tour_utilisateur(equipe, monstre):
+	evenements = []
+	heros_en_vie = recuperer_heros_en_vie(equipe)
+	for hero in heros_en_vie:
+		evenements += tour_perso_jouable(hero, monstre)
+	return evenements
+# Tour Utilisateur
+# 	Initialiser une liste vide pour les evenements du tour utilisateur
+# 	recuperer heros en vie de l'equipe
+# 	pour chaque heros en vie
+# 		evenements += tour perso jouable
+# 	retourner la liste des evenements du tour utilisateur
+
+
+def tour_perso_jouable(hero, monstre):
+	evenements = []
+	if est_entite_en_vie(monstre):
+		degat = attaquer(hero, monstre)
+		evenements.append(
+			f"{hero['name']} inflige {degat} degats a {monstre['name']}")
+	return evenements
+# Tour perso jouable
+# 	evenement = []
+# 	si monstre est en vie
+# 		evenement = attaquer le monstre
+# 	retourner l'evenement du tour du perso
+
+
+def create_team(heroes):
+	equipe = []
+	while not equipe_est_complete(equipe):
+		afficher_equipe_actuelle(equipe)
+		heros_dispo = calculer_heros_disponibles(equipe, heroes)
+		options = construire_options(heros_dispo)
+		choix = get_user_choice_from_options(options, "Choisissez un héros : ")
+		selected_hero = copy.deepcopy(heros_dispo[choix - 1])
+		equipe.append(selected_hero)
+	return equipe
+# creer une equipe
+# 	Initialiser une liste vide pour l'equipe
+# 	Tant que pas equipe est complete
+# 		Afficher l'equipe actuelle
+# 		calculer la liste des heros encore disponibles
+# 		construit mes options
+# 		demander un choix valide parmi les options
+# 		ajouter le choix a l'equipe
+# 	retourner l'equipe complete
+
+
+def equipe_est_complete(equipe):
+	if len(equipe) < TAILLE_MAX_EQUIPE:
+		return False
+	return True
+
+
+def hero_to_string(hero):
+	return f"{hero['name']} - ATK : {hero['attack']} - HP : {hero['hp']} - DEF : {hero['defense']}"
+
+
+def construire_options(liste_heros_dispo):
+	options = []
+	for hero in liste_heros_dispo:
+		options.append(hero_to_string(hero))
+	return options
+# construire mes options(liste_heros_dispo)
+# 	Initialiser une liste vide pour les options
+# 	Pour chaque hero dans liste_heros_dispo
+# 		Construire une string "NOM HERO - ATK : <valeur> - HP : <valeur> - DEF : <valeur>"
+# 		Ajouter la string a la liste des options
+# 	retourner la liste des options
+
+
+def calculer_heros_disponibles(equipe, liste_heros):
+	heros_disponibles = []
+	for hero in liste_heros:
+		if hero not in equipe:
+			heros_disponibles.append(hero)
+	return heros_disponibles
+
+# Calculer la liste des heros encore disponibles ( equipe, liste_heros)
+# 	Initialiser une liste vide pour les heros disponibles
+# 	pour chaque hero dans liste_heros
+# 		si hero n'est pas dans equipe
+# 			l'ajouter a la liste des heros disponibles
+# 	retourner la liste des heros disponibles
+
+
+def afficher_personnage(personnage):
+	print(hero_to_string(personnage))
+
+
+def afficher_equipe_actuelle(equipe):
+	for i in range(TAILLE_MAX_EQUIPE):
+		if i < len(equipe):
+			afficher_personnage(equipe[i])
+		else:
+			print("Vide")
+# Afficher l'equipe actuelle
+# 	boucler Taille Max de l'equipe
+# 		Si un hero est present a cet index
+# 			Afficher le hero
+# 		Sinon
+# 			Afficher "Vide"
+
+# equipe est complete
+# 	si la taille de l'equipe < taille maximale
+# 		retourner False
+# 	retourner True
+
+# recuperer la liste des heros selectionnables
+# 	recuperer la liste des heros depuis la database
+# 	convertir le resultat en liste
+# 	retourner la liste des heros disponibles
+
+
+def get_username(db):
+	while True:
+		pseudo = input("Entrez votre pseudo : ").strip()
+		if validate_username(pseudo, db):
+			return pseudo
+		print("Pseudo invalide, veuillez réessayer.")
+
+
+def validate_username(pseudo, db):
+	if len(pseudo) < 3 or len(pseudo) > 20:
+		return False
+	if pseudo in banned_pseudos:
+		return False
+	if is_username_in_db(pseudo, db):
+		return False
+	return True
+# demander un pseudo utilisateur
+# 	Tant que infini
+# 		demander un input pour le pseudo
+# 		strip le pseudo pour enlever les espaces superflus
+# 		si le pseudo est valide
+# 			retourner le pseudo
+# 		afficher un message d'erreur
+
+
+# Valider un pseudo utilisateur (pseudo)
+# 	si la taille du pseudo est inférieure à 3 ou supérieure à 20
+# 		retourner False
+# 	si pseudo present dans banned_pseudos var in []
+# 		retourner False
+# 	si le pseudo est deja dans la database
+# 		retourner False
+# 	retourner True
+
+def is_username_in_db(pseudo, db):
+	pseudos_in_db = [user["player_name"] for user in db["scores"].find()]
+	if pseudo in pseudos_in_db:
+		return True
+	return False
+
+
+banned_pseudos = ["admin", "root", "superuser"]
+
+
+def get_user_choice_from_options(options, message):
+	while True:
+		print(message)
+		for i, option in enumerate(options, start=1):
+			print(f"{i}. {option}")
+		choix = input("Entrez votre choix : ").strip()
+		if validate_user_choice(choix, 1, len(options)):
+			return int(choix)
+		print("Choix invalide, veuillez réessayer.")
+
+
+def validate_user_choice(choix, minimum, maximum):
+	if not choix.isdigit():
+		return False
+	choix = int(choix)
+	if choix < minimum or choix > maximum:
+		return False
+	return True
+
+
+# main()
+
+
+# Afficher Menu
+# Recuperer un choix valide parmi les options
+#    tant que infini
+#        afficher les options numerotees
+#             pour chaque option dans enumerate(options, start=1)
+#                 afficher {i}. {option}
+#        demander un choix a l'utilisateur
+#        si le choix est valide
+#            retourner le choix valide
+#        afficher un message d'erreur
+
+# choix est valide
+#    si le choix n'est pas isdigit()
+#        retourner False
+#    convertir le choix en entier
+#    si le choix est inférieur au minimum ou supérieur au maximum
+#        retourner False
+#    retourner True
+
+
+def recuperer_choix_utilisateur(options):
+	while True:
+		afficher_options_numerotees(options)
+		choix = input("Entrez votre choix : ")
+		if est_choix_valide(choix, 1, len(options)):
+			return int(choix)
+		print("Choix invalide, veuillez réessayer.")
+
+
+def afficher_options_numerotees(options):
+	for i, option in enumerate(options, start=1):
+		print(f"{i}. {option}")
+
+
+def truc_complexe(choix):
+	# requete...
+
+	return True
+
+
+def est_choix_valide(choix, minimum, maximum):
+	validator = [
+            lambda x: x.isdigit(),
+            lambda x: minimum <= int(x) <= maximum,
+            truc_complexe
+        ]
+	for v in validator:
+		if not v(choix):
+			return False
+	return True
+
+
+# Lancer le processus choisi
+
+choix = recuperer_choix_utilisateur(["Option 1", "Option 2", "Option 3"])
+print(f"Vous avez choisi l'option {choix}")
+
+
+def est_equipe_complete(team):
+	if len(team) >=3:
+		return True
+
+
+# Besoin la liste des personnages de la DB
+def creer_equipe(liste_personnages_db):
+	# creer la variable equipe vide
+	equipe = []
+	# tant que l'equipe n'est pas complete
+	while not est_equipe_complete(equipe):
+		#     determiner la liste des personnages disponibles
+		personnages_disponibles = determiner_personnages_disponibles(
+			liste_personnages_db, equipe)
+		#     construire la liste des options a afficher disponibles
+		options_affichables = construire_options_affichables(personnages_disponibles)
+		#     recuperer un choix valide
+		choix = recuperer_choix_utilisateur(options_affichables)
+		#     ajouter le personnage choisi a l'equipe index = choix - 1
+		equipe.append(personnages_disponibles[choix - 1])
+	# retourner l'equipe
+	return equipe
+
+# construire la liste des options a afficher disponibles
+
+
+def construire_options_affichables(personnages_disponibles):
+	# creer la liste options
+	options = []
+	# pour chaque personnage dans personnages_disponibles
+	for personnage in personnages_disponibles:
+		#    ajouter a la liste : f"{personnage["nom"]} - ATK : {personnage["atk"]} - DEF : {personnage["def"]}"
+		options.append(
+			f"{personnage['nom']} - ATK : {personnage['atk']} - DEF : {personnage['def']}")
+	# retourner la liste des options
+	return options
+
+
+def determiner_personnages_disponibles(liste_personnages_db, equipe):
+	# creer la liste des personnages disponibles
+	personnages_disponibles = []
+	# pour chaque personnage dans la liste des personnages de la DB
+	for personnage in liste_personnages_db:
+		#     si le personnage n'est pas dans l'equipe
+		if personnage not in equipe:
+			#         l'ajouter a la liste des personnages disponibles
+			personnages_disponibles.append(personnage)
+	# renvoyer la liste des personnages disponibles
+	return personnages_disponibles
