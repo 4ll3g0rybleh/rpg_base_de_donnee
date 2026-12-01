@@ -51,14 +51,14 @@
 
 ### items
 
-| Name           | Type        | Settings                       | References                                                                   | Note |
-| -------------- | ----------- | ------------------------------ | ---------------------------------------------------------------------------- | ---- |
-| **id**         | INTEGER     | 🔑 PK, not null, autoincrement | fk_items_id_dropable_items, fk_items_id_items_effects, fk_items_id_inventory |      |
-| **name**       | TEXT(65535) | null                           |                                                                              |      |
-| **item_type**  | TEXT(65535) | null                           |                                                                              |      |
-| **rarity**     | TEXT(65535) | null                           |                                                                              |      |
-| **id_effects** | INTEGER     | null                           |                                                                              |      |
-| **consumable** | BOOLEAN     | null                           |                                                                              |      | 
+| Name           | Type        | Settings                       | References                                        | Note |
+| -------------- | ----------- | ------------------------------ | ------------------------------------------------- | ---- |
+| **id**         | INTEGER     | 🔑 PK, not null, autoincrement | fk_items_id_dropable_items, fk_items_id_inventory |      |
+| **name**       | TEXT(65535) | null                           |                                                   |      |
+| **item_type**  | TEXT(65535) | null                           |                                                   |      |
+| **rarity**     | TEXT(65535) | null                           |                                                   |      |
+| **id_effects** | INTEGER     | null                           |                                                   |      |
+| **consumable** | BOOLEAN     | null                           |                                                   |      | 
 
 
 ### characters
@@ -74,14 +74,14 @@
 
 ### monsters
 
-| Name             | Type        | Settings                       | References                                                  | Note |
-| ---------------- | ----------- | ------------------------------ | ----------------------------------------------------------- | ---- |
-| **id**           | INTEGER     | 🔑 PK, not null, autoincrement | fk_monsters_id_dropable_items, fk_monsters_id_wave_monsters |      |
-| **name**         | TEXT(65535) | null                           |                                                             |      |
-| **ATTK**         | NUMERIC     | null                           |                                                             |      |
-| **DEF**          | NUMERIC     | null                           |                                                             |      |
-| **HP**           | NUMERIC     | null                           |                                                             |      |
-| **id_dropables** | INTEGER     | null                           |                                                             |      | 
+| Name             | Type        | Settings                       | References                   | Note |
+| ---------------- | ----------- | ------------------------------ | ---------------------------- | ---- |
+| **id**           | INTEGER     | 🔑 PK, not null, autoincrement | fk_monsters_id_wave_monsters |      |
+| **name**         | TEXT(65535) | null                           |                              |      |
+| **ATTK**         | NUMERIC     | null                           |                              |      |
+| **DEF**          | NUMERIC     | null                           |                              |      |
+| **HP**           | NUMERIC     | null                           |                              |      |
+| **id_dropables** | INTEGER     | null                           |                              |      | 
 
 
 ### wave_monsters
@@ -156,13 +156,13 @@
 
 ### team_character
 
-| Name             | Type        | Settings                       | References                      | Note |
-| ---------------- | ----------- | ------------------------------ | ------------------------------- | ---- |
-| **id**           | INTEGER     | 🔑 PK, not null, autoincrement | fk_team_characters_id_equipment |      |
-| **id_team**      | INTEGER     | null                           |                                 |      |
-| **name**         | TEXT(65535) | null                           |                                 |      |
-| **HP**           | NUMERIC     | null                           |                                 |      |
-| **id_equipment** | INTEGER     | null                           |                                 |      | 
+| Name             | Type        | Settings                       | References | Note |
+| ---------------- | ----------- | ------------------------------ | ---------- | ---- |
+| **id**           | INTEGER     | 🔑 PK, not null, autoincrement |            |      |
+| **id_team**      | INTEGER     | null                           |            |      |
+| **name**         | TEXT(65535) | null                           |            |      |
+| **HP**           | NUMERIC     | null                           |            |      |
+| **id_equipment** | INTEGER     | null                           |            |      | 
 
 
 ### equipment
@@ -171,7 +171,7 @@
 | --------------------- | ----------- | ------------------------------ | ------------------------------- | ---- |
 | **id**                | INTEGER     | 🔑 PK, not null, autoincrement | fk_equipment_id_team_characters |      |
 | **id_team_character** | INTEGER     | null                           |                                 |      |
-| **item_name**         | TEXT(65535) | null                           | fk_equipment_item_name_items    |      | 
+| **name**              | TEXT(65535) | null                           |                                 |      | 
 
 
 ### save_monsters
@@ -180,7 +180,7 @@
 | ----------- | ----------- | ------------------------------ | ---------- | ---- |
 | **id**      | INTEGER     | 🔑 PK, not null, autoincrement |            |      |
 | **id_save** | INTEGER     | null                           |            |      |
-| **nom**     | TEXT(65535) | null                           |            |      |
+| **name**    | TEXT(65535) | null                           |            |      |
 | **HP**      | NUMERIC     | null                           |            |      | 
 
 
@@ -196,9 +196,7 @@
 ## Relationships
 
 - **items to dropable_items**: one_to_many
-- **items to items_effects**: one_to_many
 - **items_effects to items**: one_to_many
-- **monsters to dropable_items**: one_to_many
 - **dropable_items to monsters**: one_to_many
 - **waves to wave_monsters**: one_to_many
 - **monsters to wave_monsters**: one_to_many
@@ -206,23 +204,19 @@
 - **teams to team_character**: many_to_one
 - **teams to team_character**: one_to_many
 - **equipment to team_character**: one_to_many
-- **team_character to equipment**: one_to_many
 - **saves to teams**: many_to_one
 - **saves to save_monsters**: one_to_many
 - **saves to save_monsters**: many_to_one
 - **items to inventory**: one_to_many
 - **saves to inventory**: one_to_many
 - **saves to inventory**: many_to_one
-- **equipment to items**: one_to_one
 
 ## Database Diagram
 
 ```mermaid
 erDiagram
 	items ||--o{ dropable_items : references
-	items ||--o{ items_effects : references
 	items_effects ||--o{ items : references
-	monsters ||--o{ dropable_items : references
 	dropable_items ||--o{ monsters : references
 	waves ||--o{ wave_monsters : references
 	monsters ||--o{ wave_monsters : references
@@ -230,14 +224,12 @@ erDiagram
 	teams }o--|| team_character : references
 	teams ||--o{ team_character : references
 	equipment ||--o{ team_character : references
-	team_character ||--o{ equipment : references
 	saves }o--|| teams : references
 	saves ||--o{ save_monsters : references
 	saves }o--|| save_monsters : references
 	items ||--o{ inventory : references
 	saves ||--o{ inventory : references
 	saves }o--|| inventory : references
-	equipment ||--|| items : references
 
 	items_effects {
 		INTEGER id
@@ -338,13 +330,13 @@ erDiagram
 	equipment {
 		INTEGER id
 		INTEGER id_team_character
-		TEXT(65535) item_name
+		TEXT(65535) name
 	}
 
 	save_monsters {
 		INTEGER id
 		INTEGER id_save
-		TEXT(65535) nom
+		TEXT(65535) name
 		NUMERIC HP
 	}
 
