@@ -37,13 +37,14 @@ class CharacterDB:
         )
 
     @classmethod
-    def find_by_name(cls, db, name: str) -> Optional["CharacterDB"]:
-        result = db.execute(f"""SELECT * FROM characters where characters.name='{name}'""")
+    def find_by_name(cls, cur, name: str) -> Optional["CharacterDB"]:
+        result = cur.execute(f"""SELECT * FROM characters 
+        WHERE characters.name='{name}'""")
         return cls.from_dict(result) if result else None
 
     @classmethod
-    def find_all(cls, db) -> List["CharacterDB"]:
-        return [cls.from_dict(result) for result in db["characters"].find()]
+    def find_all(cls, cur) -> List["CharacterDB"]:
+        return [cls.from_dict(result) for result in cur.fetchall()]
 
 
 @dataclass
@@ -64,29 +65,33 @@ class MonsterDB:
         }
 
     @classmethod
-    def from_dict(cls, db, data: Dict) -> "MonsterDB":
+    def from_dict(cls, cur, data: Dict) -> "MonsterDB":
         return cls(
             name=data["name"],
             hp=data["hp"],
             defense=data["defense"],
             attack=data["attack"],
-            dropable=[Item.get_from_name(db, item_name)
+            dropable=[Item.get_from_name(cur, item_name)
                       for item_name in data.get("dropable", [])]
         )
+    
+    @classmethod
+    def find_all(cls, cur) -> List["MonsterDB"]:
+        return [cls.from_dict(cur, result) for result in cur.fetchall()]
 
     @classmethod
-    def find_all(cls, db) -> List["MonsterDB"]:
-        return [cls.from_dict(db, result) for result in db["monsters"].find()]
+    def find_by_name(cls, cur, name: str) -> Optional["MonsterDB"]:
+        result = cur.execute(f"""SELECT * FROM monsters 
+        JOIN dropable_items
+            ON monsters.id=dropable_items.id_monster
+        JOIN items
+            ON items.id=dropable_items.id_item
+        WHERE monsters.name = {name}""")
+        return cls.from_dict(cur, result) if result else None
 
-    @classmethod
-    def find_by_name(cls, db, name: str) -> Optional["MonsterDB"]:
-        result = db["monsters"].find_one({"name": name})
-        return cls.from_dict(db, result) if result else None
-
-    def to_enemy(self, db, difficulty: "Difficulty") -> "Enemy":
+    def to_enemy(self, cur, difficulty: "Difficulty") -> "Enemy":
         """Construit un ennemi de jeu avec les multiplicateurs du lap appliqués."""
         from game_classes import Enemy
-
         hp = int(self.hp * difficulty.health_multiplier)
         return Enemy(
             name=self.name,
@@ -94,7 +99,7 @@ class MonsterDB:
             max_hp=hp,
             attack=int(self.attack * difficulty.attack_multiplier),
             defense=int(self.defense * difficulty.defense_multiplier),
-            dropables=[item.to_game_item(db, difficulty.item_multiplier)
+            dropables=[item.to_game_item(cur, difficulty.item_multiplier)
                        for item in self.dropable]
         )
 
@@ -115,12 +120,14 @@ class ScoreDB:
         return cls(player_name=data["player_name"], score=data["score"])
 
     @classmethod
-    def get_leaderboard(cls, db, limit: int = 10) -> List["ScoreDB"]:
-        results = db["scores"].find().sort("score", -1).limit(limit)
-        return [cls.from_dict(result) for result in results]
+    def get_leaderboard(cls, cur, limit: int = 10) -> List["ScoreDB"]:
+        results = cur.execute(f"""SELECT * FROM scores ORDER BY score DESC LIMIT {limit}""")
+        return [cls.from_dict(result) for result in results.fetchall()]
 
-    def save(self, db) -> None:
-        db["scores"].insert_one(self.__dict__())
+    def save(self, cur) -> None:
+        cur.execute(f"""INSERT INTO scores
+        (player_name, score)
+        VALUES ({self.player_name}, {self.score})""")
 
 
 @dataclass
@@ -137,11 +144,11 @@ class CharacterSaveDB:
         }
 
     @classmethod
-    def from_dict(cls, db, data: Dict[str, Any]) -> "CharacterSaveDB":
+    def from_dict(cls, cur, data: Dict[str, Any]) -> "CharacterSaveDB":
         return cls(
             name=data["name"],
             hp=data["hp"],
-            equipement=[Item.get_from_name(db, item_name)
+            equipement=[Item.get_from_name(cur, item_name)
                         for item_name in data.get("equipement", [])]
         )
 
@@ -182,30 +189,30 @@ class SaveDB:
         }
 
     @classmethod
-    def from_dict(cls, db, data: Dict[str, Any]) -> "SaveDB":
+    def from_dict(cls, cur, data: Dict[str, Any]) -> "SaveDB":
         return cls(
             player_name=data["player_name"],
             score=data.get("score", 0),
             vague_actuelle=data.get("vague_actuelle", 1),
-            equipe=[CharacterSaveDB.from_dict(db, char)
+            equipe=[CharacterSaveDB.from_dict(cur, char)
                     for char in data.get("equipe", [])],
-            monsters=[MonsterSaveDB.from_dict(mon)
+            monsters=[MonsterSaveDB.from_dict(cur)
                       for mon in data.get("monsters", [])],
-            inventaire=[Item.get_from_name(db, item_name)
+            inventaire=[Item.get_from_name(cur, item_name)
                         for item_name in data.get("inventaire", [])]
         )
 
     @classmethod
-    def find_all(cls, db) -> List["SaveDB"]:
-        return [cls.from_dict(db, result)
-                for result in db["saves"].find().sort("player_name", 1)]
+    def find_all(cls, cur) -> List["SaveDB"]:
+        return [cls.from_dict(cur, result)
+                for result in cur.fetchall()]
 
     @classmethod
-    def find_by_player(cls, db, player_name: str) -> Optional["SaveDB"]:
-        result = db["saves"].find_one({"player_name": player_name})
-        return cls.from_dict(db, result) if result else None
+    def find_by_player(cls, cur, player_name: str) -> Optional["SaveDB"]:
+        result = cur.execute("SELECT * FROM saves WHERE player_name = ?", (player_name,))
+        return cls.from_dict(cur, result.fetchone()) if result else None
 
-    def save(self, db) -> None:
+    def save(self, cur) -> None:
         # Une seule sauvegarde par joueur : on écrase l'ancienne
         db["saves"].replace_one(
             {"player_name": self.player_name},
