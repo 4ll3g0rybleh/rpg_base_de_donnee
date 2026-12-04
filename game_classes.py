@@ -16,7 +16,6 @@ ACTION_ATTAQUER, ACTION_OBJET, ACTION_PASSER, ACTION_SAUVEGARDER = range(4)
 @dataclass
 class Item:
     name: str
-
     item_type: str
     # Probabilité entre 0 et 1, comme dans la collection "rarities"
     drop_rate: float
@@ -215,14 +214,14 @@ class Character(Entity):
         )
 
     @classmethod
-    def FromSave(cls, db, data: CharacterSaveDB) -> "Character":
-        base = CharacterDB.find_by_name(db, data.name)
+    def FromSave(cls, cur, data: CharacterSaveDB) -> "Character":
+        base = CharacterDB.find_by_name(cur, data.name)
         if base is None:
             raise ValueError(f"Personnage inconnu : {data.name}")
         character = cls.FromDTO(base)
         character.hp = max(0, min(data.hp, character.max_hp))
         for item in data.equipement:
-            character.EquipItem(item.to_game_item(db))
+            character.EquipItem(item.to_game_item(cur))
         return character
 
     def ToSave(self) -> CharacterSaveDB:
@@ -240,16 +239,16 @@ class Player:
         # Assuming the team is full when it has 3 characters
         return len(self.team) >= 3
 
-    def _get_available_characters(self, db) -> List[Character]:
-        result = CharacterDB.find_all(db)
+    def _get_available_characters(self, cur) -> List[Character]:
+        result = CharacterDB.find_all(cur)
 
         return [Character.FromDTO(data) for data in result]
 
     def GetAliveCharacters(self) -> List[Character]:
         return [char for char in self.team if char.IsAlive()]
 
-    def CreateTeam(self, db):
-        available_characters = self._get_available_characters(db)
+    def CreateTeam(self, cur):
+        available_characters = self._get_available_characters(cur)
         while not self._is_team_full() and available_characters:
             to_add = self.PickCharacter(available_characters)
             if to_add is None:
@@ -304,16 +303,16 @@ class Player:
 
 
 class Vague:
-    def __init__(self, vague_actuelle: int, monsters: List[Enemy], db):
+    def __init__(self, vague_actuelle: int, monsters: List[Enemy], cur):
         self.vague_actuelle = vague_actuelle
         self.monsters = monsters
-        self.db = db
+        self.cur = cur
         self.save_requested = False
 
     def PickEnemies(self) -> None:
-        vague = VagueDB.find_wave_number(self.db, self.vague_actuelle)
+        vague = VagueDB.find_wave_number(self.cur, self.vague_actuelle)
         lap = self.GetDifficulty()
-        possible_monsters = VagueDB.get_enemies(self.db, vague, lap)
+        possible_monsters = VagueDB.get_enemies(self.cur, vague, lap)
         # copie : random.choices peut tirer plusieurs fois le même monstre
         self.monsters = [copy.deepcopy(monster)
                          for monster in random.choices(possible_monsters, k=3)]
@@ -396,7 +395,7 @@ class Vague:
         return False
 
     def GetDifficulty(self) -> int:
-        return VagueDB.get_lap(self.db, self.vague_actuelle)
+        return VagueDB.get_lap(self.cur, self.vague_actuelle)
 
     def ToSave(self) -> List[MonsterSaveDB]:
         return [MonsterSaveDB(name=mon.name, hp=mon.hp) for mon in self.GetAliveMonsters()]

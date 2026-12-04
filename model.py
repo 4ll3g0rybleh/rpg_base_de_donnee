@@ -209,20 +209,20 @@ class SaveDB:
 
     @classmethod
     def find_by_player(cls, cur, player_name: str) -> Optional["SaveDB"]:
-        result = cur.execute("SELECT * FROM saves WHERE player_name = ?", (player_name,))
+        result = cur.execute(f"""SELECT * FROM saves WHERE player_name ='{player_name}'""")
         return cls.from_dict(cur, result.fetchone()) if result else None
 
     def save(self, cur) -> None:
         # Une seule sauvegarde par joueur : on écrase l'ancienne
-        db["saves"].replace_one(
-            {"player_name": self.player_name},
-            self.__dict__(),
-            upsert=True
-        )
+        cur.execute(f"""UPDATE saves SET 
+            player_name = '{self.player_name}',
+            score = {self.score},
+            vague_actuelle = {self.vague_actuelle}
+            WHERE player_name = '{self.player_name}'""")
 
     @classmethod
-    def delete(cls, db, player_name: str) -> None:
-        db["saves"].delete_one({"player_name": player_name})
+    def delete(cls, cur, player_name: str) -> None:
+        cur.execute(f"""DELETE FROM saves WHERE player_name = '{player_name}'""")
 
 
 @dataclass
@@ -253,25 +253,24 @@ class Item:
         )
 
     @classmethod
-    def get_drop_rate(cls, db, rarity: str) -> float:
-        rarity_record = db["rarities"].find_one({"name": rarity})
+    def get_drop_rate(cls, cur, rarity: str) -> float:
+        rarity_record = cur.execute(f"""SELECT drop_rate FROM rarities WHERE name = '{rarity}'""")
         if rarity_record is None:
             raise ValueError(f"Rareté inconnue : {rarity}")
         return float(rarity_record.get("drop_rate", 0))
 
     @classmethod
-    def get_from_name(cls, db, name: str) -> "Item":
-        item_data = db["items"].find_one({"name": name})
+    def get_from_name(cls, cur, name: str) -> "Item":
+        item_data = cur.execute(f"""SELECT * FROM items WHERE name = '{name}'""")
         if item_data is None:
             raise ValueError(f"Item inconnu : {name}")
         return cls.from_dict(item_data)
 
-    def to_game_item(self, db, item_multiplier: float = 1.0) -> "Equipable | Consumable":
+    def to_game_item(self, cur, item_multiplier: float = 1.0) -> "Equipable | Consumable":
         from game_classes import Consumable, Equipable
-
         item_class = Consumable if self.consumable else Equipable
         drop_rate = min(1.0, Item.get_drop_rate(
-            db, self.rarity) * item_multiplier)
+            cur, self.rarity) * item_multiplier)
         return item_class(
             name=self.name,
             item_type=self.item_type,
@@ -295,34 +294,38 @@ class VagueDB:
         }
 
     @classmethod
-    def find_wave_number(cls, db, vague_actuelle: int) -> int:
+    def find_wave_number(cls, cur, vague_actuelle: int) -> int:
         """Ramène le numéro de vague dans [1, max_wave] (les vagues bouclent à chaque lap)."""
-        max_wave = cls._get_max_wave(db)
+        max_wave = cls._get_max_wave(cur)
         return (vague_actuelle - 1) % max_wave + 1
 
     @classmethod
-    def get_lap(cls, db, vague_actuelle: int) -> int:
-        return (vague_actuelle - 1) // cls._get_max_wave(db) + 1
+    def get_lap(cls, cur, vague_actuelle: int) -> int:
+        return (vague_actuelle - 1) // cls._get_max_wave(cur) + 1
 
     @classmethod
-    def get_wave(cls, db, vague_bornee: int) -> Dict[str, Any]:
-        wave = db["vagues"].find_one({"start_number": {"$lte": vague_bornee},
-                                      "end_number": {"$gte": vague_bornee}})
+    def get_wave(cls, cur, vague_bornee: int) -> Dict[str, Any]:
+        wave = cur.execute(f"""SELECT * FROM waves
+        JOIN wave_monsters 
+            ON waves.id = wave_monsters.wave_id
+        JOIN monsters 
+            ON wave_monsters.monster_id = monsters.id
+        WHERE start_number <= {vague_bornee} AND end_number >= {vague_bornee}""")
         if wave is None:
             raise ValueError(f"Aucune vague trouvée pour le numéro {vague_bornee}")
         return wave
 
     @classmethod
-    def get_enemies(cls, db, vague_bornee: int, lap: int) -> List["Enemy"]:
-        wave = cls.get_wave(db, vague_bornee)
-        difficulty = Difficulty.get_difficulty(db, lap)
-        possible_monsters = [MonsterDB.from_dict(db, mon)
+    def get_enemies(cls, cur, vague_bornee: int, lap: int) -> List["Enemy"]:
+        wave = cls.get_wave(cur, vague_bornee)
+        difficulty = Difficulty.get_difficulty(cur, lap)
+        possible_monsters = [MonsterDB.from_dict(cur, mon)
                              for mon in wave.get("monsters", [])]
-        return [mon.to_enemy(db, difficulty) for mon in possible_monsters]
+        return [mon.to_enemy(cur, difficulty) for mon in possible_monsters]
 
     @classmethod
-    def _get_max_wave(cls, db) -> int:
-        max_wave_record = db["vagues"].find_one(sort=[("end_number", -1)])
+    def _get_max_wave(cls, cur) -> int:
+        max_wave_record = cur.execute("SELECT MAX(end_number) as max_wave FROM waves")
         if max_wave_record is None:
             raise ValueError(
                 "Impossible de déterminer le nombre maximum de vagues")
@@ -357,11 +360,11 @@ class Difficulty:
         )
 
     @classmethod
-    def get_difficulty(cls, db, lap: int) -> "Difficulty":
-        diff_record = db["difficulty"].find_one({"lap": lap})
+    def get_difficulty(cls, cur, lap: int) -> "Difficulty":
+        diff_record = cur.execute(f"""SELECT * FROM difficulty WHERE lap = {lap}""")
         if diff_record is None:
             # Au-delà du dernier lap défini, on garde la difficulté maximale
-            diff_record = db["difficulty"].find_one(sort=[("lap", -1)])
+            diff_record = cur.execute("SELECT * FROM difficulty ORDER BY lap DESC LIMIT 1")
         if diff_record is None:
             raise ValueError(
                 f"Impossible de trouver la difficulté pour le LAP {lap}")
