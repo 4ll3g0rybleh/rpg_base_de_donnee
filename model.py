@@ -31,9 +31,9 @@ class CharacterDB:
     def from_dict(cls, data: Dict[str, Any]) -> "CharacterDB":
         return cls(
             name=data["name"],
-            hp=data["HP"],
-            defense=data["DEF"],
-            attack=data["ATTK"]
+            hp=data["hp"],
+            defense=data["defense"],
+            attack=data["attack"]
         )
 
     @classmethod
@@ -325,11 +325,11 @@ class VagueDB:
 
     @classmethod
     def _get_max_wave(cls, cur) -> int:
-        max_wave_record = cur.execute("SELECT MAX(end_number) as max_wave FROM waves")
+        max_wave_record = cur.execute("SELECT MAX(end) as max_wave FROM waves")
         if max_wave_record is None:
             raise ValueError(
                 "Impossible de déterminer le nombre maximum de vagues")
-        return max_wave_record.get("end_number", 1)
+        return max_wave_record.get("max_wave", 1)
 
 
 @dataclass
